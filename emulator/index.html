@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>986 roof test bed</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#141414,#f3f1ea);--dim:light-dark(#5c5a55,#aaa69c);--line:light-dark(#d9d6cf,#383733);--bad:light-dark(#c4161c,#ff7a70);--ok:light-dark(#14713a,#6fd08f);--stage:#f5c400}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:20px max(16px,3vw)}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:20px;margin:0 0 10px}
+p{margin:0 0 10px}small,.dim{color:var(--dim);font-size:14px}
+button,select,.file{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.file:hover{background:var(--ink);color:var(--bg)}
+:focus-visible,.file:focus-within{outline:3px solid #1b74e4;outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#stage{background:var(--stage);color:#141414}
+#stage>div{max-width:1240px;margin:auto;padding:16px max(16px,3vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,270px);gap:24px;align-items:center}
+#car{width:100%;max-height:430px;display:block}
+#state{font-size:24px;font-weight:700;margin:0}
+#stage small{color:#141414}
+/* The 986 switch: one matt black oval that rocks towards the pressed side. */
+.switch{max-width:300px;margin:auto;perspective:700px}
+.rocker{display:grid;grid-template-columns:1fr 1fr;aspect-ratio:2/1;border-radius:50%;overflow:hidden;background:#1c1c1d;border:7px solid #111112;box-shadow:0 7px 0 #0a0a0a,0 14px 0 #a98200;transition:transform .08s}
+.rocker button{min-height:0;border:0;border-radius:0;background:none;color:#ecebe6;justify-content:center;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.rocker button:hover{background:#232324}
+.rocker button.on{background:#121213;color:var(--stage)}
+.rocker button:focus-visible{outline:0;color:#7db4ff}
+.rocker svg{width:62%;pointer-events:none}
+.rocker:has(#bClose.on){transform:rotateY(-14deg)}.rocker:has(#bOpen.on){transform:rotateY(14deg)}
+.names{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-weight:700;margin:24px 0 4px}
+@media(prefers-reduced-motion:reduce){.rocker{transition:none}}
+.led{display:inline-block;width:12px;height:12px;border-radius:50%;background:#6b5600;margin-right:6px}.led.on{background:#e0001b;box-shadow:0 0 0 3px #fff}
+#msg{padding:12px 14px;border:2px solid var(--bad);color:var(--bad);font-weight:700;margin-bottom:20px;white-space:pre-line;border-radius:6px}
+#msg[hidden]{display:none}
+section{margin-bottom:32px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+canvas{width:100%;height:230px;display:block}
+#checks{list-style:none;margin:0;padding:0}
+#checks li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0}
+#checks b.p{color:var(--ok)}#checks b.f{color:var(--bad)}#checks span small{display:block;color:var(--bad)}
+textarea{width:100%;height:480px;font:14px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:12px;white-space:pre;tab-size:2}
+pre{font:14px/1.5 ui-monospace,Consolas,monospace;margin:0;height:180px;overflow:auto;border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#stage>div{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header>
+  <div><h1>986 roof test bed</h1><small id="source">No sketch loaded</small></div>
+  <div class="row">
+    <label class="file">Open .ino<input type="file" id="file" accept=".ino,.cpp,.txt"></label>
+    <button id="ign">Ignition off</button>
+    <button id="pause">Pause</button>
+    <label>Speed <select id="speed"><option value=".25">¼×</option><option value="1" selected>1×</option><option value="5">5×</option><option value="20">20×</option></select></label>
+  </div>
+</header>
+<div id="stage"><div>
+  <div>
+    <svg id="car" viewBox="350 380 1740 680" role="img" aria-label="Side view of the car with its roof">
+      <!-- Drawn in the pixel coordinates of a side-on 986 photo, so proportions match the real car. -->
+      <defs>
+        <!-- Wheel, traced from a photo: narrow gaps split each spoke pair, wide gaps sit between pairs. -->
+        <path id="narrow" d="M75-12Q79-12 80-8 81 0 80 8 79 12 75 12 58 12 46 7 38 4 38 0 38-4 46-7 58-12 75-12Z"/>
+        <path id="wide" d="M66-26Q72-27 74-21 78 0 74 21 72 27 66 26 57 20 50 11 44 5 44 0 44-5 50-11 57-20 66-26Z"/>
+        <g id="ridge"><path d="M22 4Q48 13 98 17.5 74 20 54 18 38 14 24 12Z" fill="#f6f8f9"/><path d="M24 12Q38 14 54 18 74 20 98 17.5 76 23 56 20.5 38 18 26 17Z" fill="#a3abaf"/></g>
+        <g id="pair"><use href="#ridge"/><use href="#ridge" transform="scale(1 -1)"/></g>
+        <g id="bolt"><circle cx="25" r="7.5" fill="#5b6165"/><circle cx="25" r="4.5" fill="#c9ced1"/><circle cx="25" r="1.8" fill="#33373a"/></g>
+        <mask id="gaps" maskUnits="userSpaceOnUse" x="-110" y="-110" width="220" height="220"><circle r="108" fill="#fff"/><use href="#narrow" transform="rotate(-90) scale(1.07)"/><use href="#narrow" transform="rotate(-18) scale(1.07)"/><use href="#narrow" transform="rotate(54) scale(1.07)"/><use href="#narrow" transform="rotate(126) scale(1.07)"/><use href="#narrow" transform="rotate(198) scale(1.07)"/><use href="#wide" transform="rotate(-54) scale(1.07)"/><use href="#wide" transform="rotate(18) scale(1.07)"/><use href="#wide" transform="rotate(90) scale(1.07)"/><use href="#wide" transform="rotate(162) scale(1.07)"/><use href="#wide" transform="rotate(234) scale(1.07)"/></mask>
+        <g id="tyre">
+          <circle r="132" fill="#1b1c1e"/><circle r="119" fill="none" stroke="#34363a" stroke-width="4"/>
+          <circle r="104" fill="#1f2123"/><circle r="70" fill="#6a7074"/><circle r="70" fill="none" stroke="#4b5054" stroke-width="4"/>
+        </g>
+        <path id="caliper" d="M41-69A80 80 0 0 1 78 18Q77 23 72 22L45 14Q41 12 42 8A43 43 0 0 0 23-36Q20-40 22-44L33-66Q36-72 41-69Z" fill="#35383c" stroke="#1a1b1d" stroke-width="3" stroke-linejoin="round"/>
+        <g id="face">
+          <g mask="url(#gaps)"><circle r="106" fill="#d3d8db"/><circle r="88" fill="none" stroke="#b4bbbf" stroke-width="18"/><use href="#pair" transform="rotate(-90)"/><use href="#pair" transform="rotate(-18)"/><use href="#pair" transform="rotate(54)"/><use href="#pair" transform="rotate(126)"/><use href="#pair" transform="rotate(198)"/></g>
+          <g fill="none" stroke="#7d858a" stroke-width="2.5"><use href="#narrow" transform="rotate(-90) scale(1.07)"/><use href="#narrow" transform="rotate(-18) scale(1.07)"/><use href="#narrow" transform="rotate(54) scale(1.07)"/><use href="#narrow" transform="rotate(126) scale(1.07)"/><use href="#narrow" transform="rotate(198) scale(1.07)"/><use href="#wide" transform="rotate(-54) scale(1.07)"/><use href="#wide" transform="rotate(18) scale(1.07)"/><use href="#wide" transform="rotate(90) scale(1.07)"/><use href="#wide" transform="rotate(162) scale(1.07)"/><use href="#wide" transform="rotate(234) scale(1.07)"/></g>
+          <circle r="101.5" fill="none" stroke="#eef1f2" stroke-width="8"/><circle r="106" fill="none" stroke="#7b8286" stroke-width="2.5"/>
+          <use href="#bolt" transform="rotate(-54)"/><use href="#bolt" transform="rotate(18)"/><use href="#bolt" transform="rotate(90)"/><use href="#bolt" transform="rotate(162)"/><use href="#bolt" transform="rotate(234)"/>
+          <circle r="17" fill="#e8ebed" stroke="#7b8286" stroke-width="2.5"/>
+          <g id="crest"><path d="M-10-10Q-5-10 0-12.5 5-10 10-10V1Q10 9 0 13.5-10 9-10 1Z" fill="#e3b23c"/>
+            <g clip-path="url(#crestclip)"><path d="M0-13H11V0H0ZM-11 0H0V14H-11Z" fill="#c4161c"/><path d="M2.5-13V0M7.5-13V0M-7.5 0V14M-2.5 0V14" stroke="#1a1a1a" stroke-width="2"/></g>
+            <path d="M-4.5-4.5H4.5V1Q4.5 5 0 7-4.5 5-4.5 1Z" fill="#f0c650" stroke="#8a6516" stroke-width=".8"/><path d="M-1.5 4.5-1 1-2.5-1 0-3.5 2-2 .8-.8 1.8 2 1 4.5Z" fill="#1a1a1a"/>
+            <use href="#shield" fill="none" stroke="#8a6516" stroke-width="1.2"/></g>
+        </g>
+        <path id="shield" d="M-10-10Q-5-10 0-12.5 5-10 10-10V1Q10 9 0 13.5-10 9-10 1Z"/><clipPath id="crestclip"><use href="#shield"/></clipPath>
+        <clipPath id="arches"><path d="M350 380H2090V950H350Z"/></clipPath>
+        <clipPath id="shell"><use href="#body"/></clipPath>
+      </defs>
+      <ellipse cx="1240" cy="1026" rx="850" ry="24" fill="#a98200"/>
+      <!-- Cabin -->
+      <path id="cabin" fill="#24272a"/>
+      <g stroke="#17181a" stroke-width="5" stroke-linejoin="round">
+        <path d="M1444 690V604q0-26 24-26t24 26v86" fill="none" stroke-width="13"/>
+        <path d="M1345 690Q1362 640 1378 612Q1398 594 1422 606Q1436 640 1432 690Z" fill="#4b4f54"/>
+        <path d="M1384 604Q1382 566 1404 561Q1430 562 1428 604Z" fill="#5b6066"/>
+        <path d="M1158 690 1186 612" fill="none" stroke-width="11"/>
+      </g>
+      <path id="glass" d="M1062 667 1196 570Q1270 540 1370 548 1450 575 1470 667Z" fill="#a9c6cf" opacity=".38"/>
+      <!-- Soft top -->
+      <path id="top" fill="#3a3c41" stroke="#1d1e21" stroke-width="6" stroke-linejoin="round"/>
+      <path id="seam" fill="none" stroke="#55585e" stroke-width="5" stroke-linecap="round"/>
+      <path id="frame" fill="none" stroke="#b4babd" stroke-width="13" stroke-linecap="round"/>
+      <!-- Windscreen -->
+      <path d="M912 636 1176 522 1196 546 1034 668H1000Z" fill="#33474f" stroke="#1d1e21" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M985 636 1130 562 1146 566 1030 642Z" fill="#6f8a93" opacity=".6"/>
+      <path d="M1036 672 1192 540 1180 520" fill="none" stroke="#1d1e21" stroke-width="25" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M1036 672 1192 540 1180 520" fill="none" stroke="#c9ced1" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>
+      <!-- Body -->
+      <path id="body" d="M398 800Q450 745 580 690 640 672 700 665 800 640 905 633L1000 664 1490 667Q1600 655 1645 620 1700 622 1752 645 1870 662 1945 692 1990 715 2005 755 2036 768 2040 795 2042 840 2030 877 1980 925 1905 942L1600 955 915 953 590 948Q500 935 440 925 405 905 398 800Z" fill="#cdd2d5" stroke="#1d1e21" stroke-width="8" stroke-linejoin="round"/>
+      <g clip-path="url(#shell)">
+        <path d="M390 840Q700 905 1240 868T2050 800V970H390Z" fill="#b3b9bd"/>
+        <path d="M390 912H2050V970H390Z" fill="#959ca0"/>
+        <path d="M470 758Q700 672 985 690L1490 694Q1760 672 1935 712 1740 700 1500 716L985 712Q720 700 470 758Z" fill="#eceff0"/>
+      </g>
+      <g fill="none" stroke="#565c60" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M640 682Q800 652 985 667"/><path d="M1035 668Q975 692 968 760 964 850 983 913H1380Q1480 880 1511 712 1506 682 1480 668"/>
+        <path d="M912 914H1606"/><path d="M462 778 545 782M1848 770 1945 765M1938 890 2032 868"/><path d="M1752 647Q1800 664 1850 668"/>
+      </g>
+      <path d="M432 779Q470 735 584 690 530 728 466 780Z" fill="#f4f7f8" stroke="#1d1e21" stroke-width="5" stroke-linejoin="round"/><path d="M462 768Q490 738 530 720 512 746 480 768Z" fill="#8fa3ab"/>
+      <path d="M546 784 622 787 612 800 550 798Z" fill="#f0f1ee" stroke="#565c60" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M1958 697Q1996 718 2005 756L1944 764Q1934 728 1958 697Z" fill="#d6141e" stroke="#1d1e21" stroke-width="5" stroke-linejoin="round"/><path d="M1958 700Q1982 712 1994 733L1941 738Q1942 716 1958 700Z" fill="#f3e4df"/>
+      <!-- Door handle and side vent, in the pixel coordinates of a close-up photo. -->
+      <g transform="translate(1388 722) scale(.535)" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M50 50Q58 25 110 19 165 13 190 24 208 36 196 54 180 71 130 75 80 79 58 71 43 64 50 50Z" fill="#e6eaec" stroke="#565c60" stroke-width="6"/>
+        <path d="M63 53Q71 29 120 25 163 21 169 36 169 56 140 64 100 70 74 67 59 63 63 53Z" fill="#17181a"/>
+        <path d="M68 47Q82 29 120 25 163 21 169 36 168 42 163 46 112 40 68 47Z" fill="#8b9398"/><path d="M78 41Q92 31 122 29 150 27 160 33" fill="none" stroke="#eef1f2" stroke-width="5"/>
+        <path d="M82 58Q115 52 154 54" fill="none" stroke="#4b5054" stroke-width="5"/>
+        <path d="M262 66Q330 55 392 58 425 62 422 90 414 128 382 162 352 194 312 198L222 205Q193 204 197 176 204 138 226 92 238 70 262 66Z" fill="#f0f3f4" stroke="#565c60" stroke-width="6"/>
+        <path d="M268 74Q330 65 387 68 410 71 408 89 400 122 372 152 346 182 308 186L230 193Q207 191 211 170 220 130 240 92 250 76 268 74Z" fill="#17181a" stroke="#8b9398" stroke-width="4"/>
+        <path d="M268 77Q276 76 284 76 262 110 242 189L230 190Q210 188 214 170 223 130 243 93 252 79 268 77Z" fill="#6d7478"/>
+        <path d="M270 100 400 97M256 127 388 123M245 152 366 148M237 176 334 172" stroke="#5a6064" stroke-width="7" fill="none"/>
+        <path d="M270 95 403 92M256 122 392 118M245 147 372 143M237 171 342 167" stroke="#e9edef" stroke-width="6" fill="none"/>
+      </g>
+      <!-- Roof compartment lid -->
+      <path id="well" d="M1500 667Q1600 655 1645 620 1700 622 1752 645 1660 690 1500 672Z" fill="#1d1e21"/>
+      <path id="lid" d="M1500 667Q1600 655 1645 620 1700 622 1752 645 1660 690 1500 672Z" fill="#dde1e3" stroke="#1d1e21" stroke-width="5" stroke-linejoin="round"/>
+      <!-- Mirror -->
+      <path d="M1088 664 1112 640 1126 668Z" fill="#1d1e21"/><path d="M1096 634Q1104 612 1136 612 1164 616 1164 642 1160 668 1134 668 1100 662 1096 634Z" fill="#dfe3e5" stroke="#1d1e21" stroke-width="6"/><path d="M1104 640Q1130 658 1160 644 1154 664 1134 664 1112 660 1104 640Z" fill="#a4abaf"/>
+      <g clip-path="url(#arches)" fill="#141517"><circle cx="750" cy="895" r="149"/><circle cx="1766" cy="903" r="149"/></g>
+      <!-- Calipers sit on the door side of both wheels. -->
+      <g transform="translate(750 893)"><use href="#tyre"/><use href="#caliper"/><use href="#face"/></g>
+      <g transform="translate(1766 895)"><use href="#tyre"/><use href="#caliper" transform="scale(-1 1)"/><use href="#face"/></g>
+    </svg>
+    <p id="state" role="status">Roof closed</p>
+    <small><span class="led" id="led"></span>Board LED &nbsp; <span id="clock"></span></small>
+  </div>
+  <div>
+    <div class="switch"><div class="rocker">
+      <button id="bClose" aria-label="Close roof"><svg viewBox="0 0 80 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 27Q3 19 11 17L25 15Q34 5 42 5 54 5 63 15L73 17Q77 21 75 27Z"/><path d="M31 15Q37 9 42 9 50 9 56 15Z"/></svg></button>
+      <button id="bOpen" aria-label="Open roof"><svg viewBox="0 0 80 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 27Q3 19 11 17L25 15H63L73 17Q77 21 75 27Z"/><path d="M27 15 38 5M54 15Q53 9 57 8"/></svg></button>
+    </div></div>
+    <p class="names"><span>Close</span><span>Open</span></p>
+    <p style="text-align:center;margin:0"><small>Click or hold. Keys: C and O, I for ignition.</small></p>
+  </div>
+</div></div>
+<main>
+  <div id="msg" role="alert" hidden></div>
+  <section><h2>Signals, last 20 seconds</h2><canvas id="scope" role="img" aria-label="Timeline of the ignition, two buttons and two outputs"></canvas></section>
+  <section>
+    <div class="row" style="justify-content:space-between"><h2 id="score">Behaviour checks</h2><button id="run">Run checks again</button></div>
+    <p class="dim">Each check starts a fresh board and compares the sketch with the intended behaviour. Watch replays one on the car above.</p>
+    <ul id="checks"></ul>
+  </section>
+  <section>
+    <h2>Saved memory (EEPROM)</h2>
+    <p id="mem"></p>
+    <p class="dim">To change the press and hold setting as you would in the car: turn the ignition off, hold a button, turn it on, and release within 10 seconds. On a keyboard, keep O or C down and press I. These buttons do it for you:</p>
+    <div class="row"><button id="setOn">Start with Open held</button><button id="setOff">Start with Close held</button><button id="erase">Erase memory</button></div>
+  </section>
+  <div class="two">
+    <section><h2>Serial monitor</h2><pre id="serial" tabindex="0"></pre></section>
+    <section><h2>Variables</h2><pre id="vars" tabindex="0"></pre></section>
+  </div>
+  <section>
+    <div class="row" style="justify-content:space-between"><h2>Sketch</h2><button id="apply">Load edited code</button></div>
+    <p class="dim">Edits here are for trying things out. They are not saved to your file.</p>
+    <textarea id="code" spellcheck="false" aria-label="Arduino sketch"></textarea>
+  </section>
+  <section>
+    <h2>What this does and doesn't prove</h2>
+    <p>It runs the sketch's logic with 16-bit <code>int</code>, blocking <code>delay()</code> and your pin wiring. Loop speed is approximate. It does not emulate the chip, wiring faults, electrical noise or the car's own roof controller, and it accepts code that the Arduino IDE might reject. Compile it and bench-test with LEDs before using it in the car.</p>
+    <p><label>Assumed full roof travel time <select id="travel"><option>10</option><option selected>12</option><option>14</option></select> seconds</label></p>
+  </section>
+</main>
+<script src="engine.js"></script>
+<script>
+{
+const E = Emulator, W = E.WIRING, $ = id => document.getElementById(id);
+const KEY = 'roof-eeprom', mem = E.blankMemory();
+try { JSON.parse(localStorage.getItem(KEY) || '[]').forEach((v, i) => { mem[i] = v; }); } catch {}
+const saveMem = () => { try { localStorage.setItem(KEY, JSON.stringify([...mem])); } catch {} };
+let saved = 0;
+let program = null, sim = null, paused = false, roof = 0, moved = 0, last = 0, loadedText = '', diskText = null, runId = 0;
+const SKETCH = '../Arduino_code.ino', served = location.protocol.startsWith('http');
+
+function message() {
+  const list = sim ? [...sim.warnings] : [];
+  if (sim && sim.out(W.outOpen) && sim.out(W.outClose)) list.unshift('Both outputs are on at once.');
+  setMsg(list.join('\n'));
+}
+function setMsg(t) { if ($('msg').textContent !== t) $('msg').textContent = t; $('msg').hidden = !t; }
+// Replayed checks get blank memory, so they never touch the saved setting.
+function reset(roofAt = 0, memory = mem) { sim = program && new E.Sim(program, W, memory); saved = 0; roof = roofAt; moved = 0; serialKey = ''; }
+function load(text, label) {
+  loadedText = text; $('code').value = text;
+  $('source').textContent = label;
+  try { program = E.compile(text); }
+  catch (e) {
+    if (!(e instanceof E.SketchError)) console.error(e);
+    program = null; reset(); runId++;
+    $('checks').innerHTML = ''; $('score').textContent = 'Behaviour checks';
+    setMsg(`This sketch did not load. ${e.message}`);
+    if (e.line) { const L = text.split('\n'), a = L.slice(0, e.line - 1).join('\n').length + (e.line > 1 ? 1 : 0); $('code').setSelectionRange(a, a + L[e.line - 1].length); $('code').scrollTop = (e.line - 6) * 21; }
+    return;
+  }
+  reset(); runChecks();
+}
+
+async function runChecks() {
+  if (!program) return;
+  const id = ++runId, prog = program;
+  $('checks').innerHTML = E.CHECKS.map((c, i) => `<li><b>…</b><span>${c.name}<small></small></span><button data-i="${i}" aria-label="Watch: ${c.name}">Watch</button></li>`).join('');
+  let ok = 0;
+  for (let i = 0; i < E.CHECKS.length; i++) {
+    await new Promise(r => setTimeout(r));
+    if (id !== runId) return;
+    let r;
+    try { r = E.runCheck(prog, E.CHECKS[i]); } catch (e) { r = { pass: false, why: e.message }; }
+    const li = $('checks').children[i], b = li.firstChild;
+    b.textContent = r.pass ? 'Pass' : 'Fail'; b.className = r.pass ? 'p' : 'f';
+    li.querySelector('small').textContent = r.why ? r.why[0].toUpperCase() + r.why.slice(1) : '';
+    ok += r.pass;
+    $('score').textContent = `Behaviour checks: ${ok} of ${E.CHECKS.length} pass`;
+  }
+}
+$('checks').onclick = e => {
+  const i = e.target.dataset.i; if (i === undefined || !program) return;
+  const c = E.CHECKS[i];
+  reset(c.events.find(x => x[1] === W.inClose || x[1] === W.inOpen)?.[1] === W.inClose && !/^(set|keep|off)/.test(c.id) || c.id === 'seton' ? 1 : 0, E.blankMemory()); // start open if the check closes the roof
+  sim.schedule(c.events); setPaused(false);
+  $('stage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+};
+
+// ----- Roof switch -----
+const press = (pin, v) => { if (sim) sim.set(pin, v); };
+for (const [id, pin, key] of [['bOpen', W.inOpen, 'o'], ['bClose', W.inClose, 'c']]) {
+  const b = $(id);
+  b.onpointerdown = e => { if (e.button) return; b.setPointerCapture(e.pointerId); press(pin, 1); };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => press(pin, 0);
+  b.oncontextmenu = e => e.preventDefault();
+  b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(pin, 1); } };
+  b.onkeyup = e => { if (e.key === ' ' || e.key === 'Enter') press(pin, 0); };
+  addEventListener('keydown', e => { if (e.key.toLowerCase() === key && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/TEXTAREA|SELECT/.test(e.target.tagName)) press(pin, 1); });
+  addEventListener('keyup', e => { if (e.key.toLowerCase() === key) press(pin, 0); });
+}
+addEventListener('blur', () => { press(W.inOpen, 0); press(W.inClose, 0); });
+
+// ----- Controls -----
+function setPaused(v) { paused = v; $('pause').textContent = v ? 'Resume' : 'Pause'; }
+$('pause').onclick = () => setPaused(!paused);
+// After a replayed check, the next ignition switch goes back to the saved memory.
+function own() { if (sim && sim.eeprom !== mem) reset(roof); }
+function ignition(v) { if (!sim) return; if (sim.eeprom !== mem) { own(); if (v) return; } sim.events = []; sim.power(v); setPaused(false); }
+$('ign').onclick = () => sim && ignition(!sim.on);
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'i' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/TEXTAREA|SELECT/.test(e.target.tagName)) $('ign').click(); });
+for (const [id, pin] of [['setOn', W.inOpen], ['setOff', W.inClose]]) $(id).onclick = () => {
+  if (!sim) return; own(); setPaused(false); sim.events = [];
+  sim.set(W.inOpen, 0); sim.set(W.inClose, 0);
+  sim.schedule([[0, 'power', 0], [600, pin, 1], [1000, 'power', 1], [5000, pin, 0]]);
+  $('stage').scrollIntoView();
+};
+$('erase').onclick = () => { mem.fill(255); saveMem(); own(); if (sim) { sim.power(0); sim.power(1); } };
+$('run').onclick = runChecks;
+$('apply').onclick = () => load($('code').value, 'Edited in this page, not saved');
+$('file').onchange = async e => { const f = e.target.files[0]; if (f) { diskText = null; watching = false; load(await f.text(), `${f.name} (reopen it after changes)`); } e.target.value = ''; };
+
+// Served over http, the page follows the sketch in the repo.
+let watching = served;
+async function poll() {
+  if (watching) try {
+    const r = await fetch(SKETCH, { cache: 'no-store' });
+    if (r.ok) {
+      const t = await r.text();
+      if (watching && t !== diskText && $('code').value === loadedText) { diskText = t; load(t, 'Arduino_code.ino, reloads when the file changes'); }
+    }
+  } catch {}
+  setTimeout(poll, 1500);
+}
+
+// ----- Drawing -----
+const mix = (a, b, k) => a + (b - a) * k;
+// Outline of the soft top when closed, half way and folded away (hidden behind the body).
+const TOP = [
+  [[1182, 517], [1290, 487], [1420, 510], [1530, 540], [1645, 624], [1490, 670], [1462, 560], [1370, 541], [1270, 530], [1204, 552]],
+  [[1330, 412], [1420, 408], [1510, 490], [1590, 540], [1650, 632], [1530, 672], [1535, 595], [1478, 530], [1420, 462], [1338, 440]],
+  [[1520, 700], [1560, 690], [1600, 690], [1630, 695], [1650, 720], [1530, 745], [1525, 730], [1530, 722], [1525, 715], [1522, 708]],
+];
+let drawn = -1;
+function drawRoof(k) { // 0 closed, 1 open
+  if (k === drawn) return; drawn = k;
+  const [a, b, u] = k < .5 ? [TOP[0], TOP[1], k * 2] : [TOP[1], TOP[2], k * 2 - 1];
+  const p = a.map((q, i) => [mix(q[0], b[i][0], u), mix(q[1], b[i][1], u)]);
+  const set = (id, n, v) => $(id).setAttribute(n, v);
+  set('top', 'd', `M${p[0]}Q${p[1]} ${p[2]} ${p[3]} ${p[4]}L${p[5]}Q${p[6]} ${p[7]} ${p[8]} ${p[9]}Z`);
+  set('frame', 'd', `M${p[9]}Q${p[8]} ${p[7]} ${p[6]} ${p[5]}`);
+  set('seam', 'd', `M${mix(p[7][0], p[2][0], .25)} ${mix(p[7][1], p[2][1], .25)}Q${mix(p[6][0], p[3][0], .55)} ${mix(p[6][1], p[3][1], .55)} ${mix(p[5][0], p[4][0], .45)} ${mix(p[5][1], p[4][1], .45)}`);
+  // The dark cabin lining goes with the roof; the side window drops first.
+  set('cabin', 'd', `M1030 670 1186 536Q${p[8]} ${p[7]} ${p[6]} ${p[5]}Z`);
+  set('cabin', 'opacity', Math.max(0, 1 - k * 8));
+  set('glass', 'transform', `translate(0 ${Math.min(1, k * 8) * 135})`);
+  const lift = Math.min(1, k * 6, (1 - k) * 6);
+  set('lid', 'transform', `rotate(${lift * 30} 1752 645)`);
+}
+const SIG = [['power', 'Ignition'], [W.inOpen, 'Open button'], [W.inClose, 'Close button'], [W.outOpen, 'Open output'], [W.outClose, 'Close output']];
+function drawScope() {
+  const cv = $('scope'), d = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, g = cv.getContext('2d');
+  if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  const css = getComputedStyle(cv), ink = css.color, line = getComputedStyle($('serial')).borderTopColor;
+  const L = 104, span = 20e6, now = sim ? sim.t : 0, from = now - span, x = t => L + (Math.max(t, from) - from) / span * (w - L - 4), rh = 40;
+  g.font = '14px Helvetica Neue,Arial,sans-serif'; g.textBaseline = 'middle';
+  g.strokeStyle = line; g.fillStyle = ink; g.lineWidth = 1;
+  for (let s = Math.max(0, Math.ceil(from / 5e6)); s * 5e6 <= now; s++) { const X = x(s * 5e6); g.beginPath(); g.moveTo(X, 0); g.lineTo(X, 204); g.stroke(); if (X < w - 30) g.fillText(`${s * 5} s`, X + 3, 218); }
+  SIG.forEach(([pin, name], i) => {
+    const lo = i * rh + 34, hi = i * rh + 10, tr = sim ? sim.trace.filter(e => e.pin === pin) : [];
+    g.fillStyle = ink; g.fillText(name, 0, (lo + hi) / 2);
+    let v = pin === 'power' && sim ? (tr.length ? 1 - tr[0].v : +sim.on) : 0, t = Math.max(0, from);
+    const segs = [];
+    for (const e of tr) { if (e.t > from) { segs.push([t, e.t, v]); t = e.t; } v = e.v; }
+    segs.push([t, now, v]);
+    g.fillStyle = i === 0 ? line : i < 3 ? ink : '#f5c400';
+    for (const [a, b, on] of segs) if (on) g.fillRect(x(a), hi, Math.max(1.5, x(b) - x(a)), lo - hi);
+    g.beginPath(); g.moveTo(L, lo); g.lineTo(w, lo); g.stroke();
+  });
+}
+let serialKey = '';
+function frame(ts) {
+  const dt = Math.min(ts - last, 100) * Number($('speed').value); last = ts;
+  if (sim && !paused) {
+    // Small steps keep the roof position right at high speed.
+    for (let left = dt; left > 0; left -= 20) {
+      const ms = Math.min(20, left);
+      try { sim.advance(ms * 1000); } catch (e) { console.error(e); setMsg(`The sketch stopped: ${e.message}`); sim = null; break; }
+      const dir = sim.out(W.outOpen) - sim.out(W.outClose);
+      roof = Math.min(1, Math.max(0, roof + dir * ms / (Number($('travel').value) * 1000)));
+      moved = dir;
+    }
+    if (sim) { const cut = sim.t - 25e6; while (sim.trace.length > 4000 && sim.trace[0].t < cut) sim.trace.shift(); }
+  }
+  drawRoof(roof); drawScope();
+  const pct = Math.round(roof * 100), dir = sim ? moved : 0;
+  const text = !sim ? 'No sketch running' : !sim.on ? `Ignition off, roof ${roof === 1 ? 'open' : roof === 0 ? 'closed' : `${pct}% open`}` : dir > 0 && roof < 1 ? 'Opening' : dir < 0 && roof > 0 ? 'Closing' : dir ? `Fully ${roof ? 'open' : 'closed'}, output still on` : roof === 1 ? 'Roof open' : roof === 0 ? 'Roof closed' : `Stopped, ${pct}% open`;
+  if ($('state').textContent !== text) $('state').textContent = text;
+  $('bOpen').classList.toggle('on', !!sim && !!sim.level[W.inOpen]); $('bClose').classList.toggle('on', !!sim && !!sim.level[W.inClose]);
+  $('led').classList.toggle('on', !!sim && sim.mode[W.led] === 1 && !sim.latch[W.led]);
+  $('clock').textContent = sim ? sim.on ? `On for ${((sim.t - sim.bootT) / 1e6).toFixed(1)} s` : 'No power' : '';
+  if (sim) {
+    message();
+    const s = sim.serial, key = s.length ? `${s.length}/${s[s.length - 1].t}/${s[s.length - 1].s}` : 'none';
+    if (key !== serialKey) { serialKey = key; $('serial').textContent = s.map(l => `${(l.t / 1e6).toFixed(2).padStart(7)}  ${l.s}`).join('\n') || 'Nothing printed yet'; $('serial').scrollTop = 1e9; }
+    if (sim.eeprom === mem && sim.eeWrites !== saved) { saved = sim.eeWrites; saveMem(); }
+    const ign = sim.on ? 'Ignition off' : 'Ignition on'; if ($('ign').textContent !== ign) $('ign').textContent = ign;
+    const used = [...sim.eeprom].flatMap((b, i) => b === 255 ? [] : [`${i} = ${b}`]).slice(0, 12), hold = sim.vars().hold_enabled;
+    const note = `${sim.on && hold !== undefined ? `Press and hold is ${hold ? 'on' : 'off'}. ` : ''}${used.length ? `Stored bytes: ${used.join(', ')}.` : 'Memory is blank.'}${sim.eeprom !== mem ? ' Replaying a check with its own blank memory; turn the ignition off to go back to yours.' : ''}`;
+    if ($('mem').textContent !== note) $('mem').textContent = note;
+    const v = !sim.on ? 'The board has no power' : Object.entries(sim.vars()).map(([k, x]) => `${k} = ${Array.isArray(x) ? `{${x.join(', ')}}` : x}`).join('\n');
+    if ($('vars').textContent !== v) $('vars').textContent = v;
+  }
+  requestAnimationFrame(frame);
+}
+if (!served) setMsg('Choose Open .ino to load your sketch. To have it load and refresh by itself, serve this folder as described in AGENTS.md.');
+poll(); requestAnimationFrame(t => { last = t; frame(t); });
+}
+</script></body></html>
